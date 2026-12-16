@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>异常记录详情 - 内部威胁感知</title>
+
+    <!-- CSS 引用：Bootstrap 5 + DataTables 官方打包版 -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/v/bs5/dt-1.13.6/datatables.min.css" rel="stylesheet">
+
+    <style>
+        :root { --bg-color: #f0f2f5; --sidebar-color: #1a237e; }
+        body { background-color: var(--bg-color); font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+        .sidebar { background: var(--sidebar-color); min-height: 100vh; color: white; position: fixed; width: 240px; z-index: 100; }
+        .main-content { margin-left: 240px; padding: 30px; width: calc(100% - 240px); }
+        .nav-link { color: rgba(255,255,255,0.7) !important; margin: 10px 0; padding: 12px 25px; text-decoration: none; display: block; }
+        .nav-link:hover, .nav-link.active { color: white !important; background: rgba(255,255,255,0.1); border-radius: 0 25px 25px 0; }
+        .data-card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .badge-user { background: rgba(231, 76, 60, 0.1); color: #e74c3c; border: 1px solid #e74c3c; padding: 5px 10px; font-weight: bold; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<!-- 侧边栏 -->
+<div class="sidebar">
+    <div class="text-center py-5">
+        <i class="fas fa-shield-alt fa-3x mb-3"></i>
+        <h5 class="fw-bold">威胁感知平台</h5>
+    </div>
+    <div class="nav flex-column">
+        <a href="/" class="nav-link"><i class="fas fa-chart-line me-2"></i> 实时仪表盘</a>
+        <a href="/details" class="nav-link active"><i class="fas fa-exclamation-triangle me-2"></i> 异常详情</a>
+    </div>
+</div>
+
+<!-- 主内容区 -->
+<div class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-dark">🔍 异常行为穿透分析仪表盘</h3>
+        <div>
+            <span class="text-muted me-3">当前显示：最近 500 条高风险记录</span>
+            <button class="btn btn-primary btn-sm" onclick="location.reload()"><i class="fas fa-sync"></i> 刷新数据</button>
+        </div>
+    </div>
+
+    <div class="data-card">
+        <div class="alert alert-info border-0 shadow-sm mb-4">
+            <i class="fas fa-info-circle me-2"></i> <b>提示：</b> 您可以使用搜索框快速查找特定用户（如：USER-ABC）或特定日期。
+        </div>
+
+        <table id="threatTable" class="table table-hover align-middle" style="width:100%">
+            <thead class="table-light">
+                <tr>
+                    <th>用户 ID</th>
+                    <th>检测日期</th>
+                    <th>登录总数</th>
+                    <th>夜间登录</th>
+                    <th>USB插拔</th>
+                    <th>文件操作</th>
+                    <th>邮件发送</th> <!-- 新增邮件列头 -->
+                    <th>核心评分</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for threat in threats %}
+                <tr>
+                    <td><span class="badge-user">{{ threat.user }}</span></td>
+                    <td>{{ threat.day }}</td>
+                    <td class="text-center">{{ threat.daily_login_count }}</td>
+                    <td class="text-center">
+                        <span class="text-warning font-monospace"><i class="fas fa-moon me-1"></i>{{ threat.night_login_count }}</span>
+                    </td>
+                    <td class="text-center">{{ threat.usb_count if threat.usb_count else 0 }}</td>
+                    <td class="text-center">{{ threat.file_count if threat.file_count else 0 }}</td>
+                    <!-- 新赠邮件发送量数据展示，由于邮件也是重点，我配了个蓝色信封图标 -->
+                    <td class="text-center">
+                        <span class="text-primary"><i class="fas fa-envelope me-1"></i>{{ threat.email_count if threat.email_count else 0 }}</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <span class="fw-bold text-danger me-2">{{ threat.anomaly_score | round(4) }}</span>
+                            <div class="progress flex-grow-1" style="height: 6px;">
+                                <div class="progress-bar bg-danger" style="width: {{ (1 - threat.anomaly_score) * 100 }}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- JS 脚本：严格遵守加载顺序 -->
+
+<!-- 1. jQuery -->
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+
+<!-- 2. Bootstrap Bundle -->
+<script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+<!-- 3. DataTables 官方打包版 (含 BS5 适配) -->
+<script src="https://cdn.datatables.net/v/bs5/dt-1.13.6/datatables.min.js"></script>
+
+<!-- 4. 业务初始化脚本 -->
+<script>
+$(document).ready(function() {
+    console.log("正在启动数据表格插件...");
+
+    if ($.fn.DataTable) {
+        $('#threatTable').DataTable({
+            "language": {
+                "search": "🔍 快速检索:",
+                "lengthMenu": "每页 _MENU_ 条",
+                "info": "显示 _START_ 到 _END_ 条记录 (共 _TOTAL_ 条)",
+                "paginate": {
+                    "next": "下一页",
+                    "previous": "上一页"
+                },
+                "zeroRecords": "未找到匹配异常记录"
+            },
+            "order": [[7, "asc"]], // 重要：因为增加了邮件列，核心评分现在是第 8 列，索引变为 7
+            "pageLength": 10,
+            "dom": '<"row mb-3"<"col-md-6"l><"col-md-6"f>>rt<"row mt-3"<"col-md-6"i><"col-md-6"p>>'
+        });
+        console.log("✅ DataTables 初始化成功！");
+    } else {
+        console.error("❌ 插件加载失败，建议检查网络。");
+    }
+});
+</script>
+
+</body>
+</html>

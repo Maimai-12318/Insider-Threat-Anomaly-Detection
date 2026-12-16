@@ -1,0 +1,24 @@
+# Python 虚拟环境
+.venv/
+venv/
+env/
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# PyCharm 配置
+.idea/
+
+# Jupyter Notebook 缓存
+.ipynb_checkpoints/
+
+# 环境变量及敏感信息
+.env
+.env.*
+!.env.example
+
+# 系统文件
+.DS_Store
+Thumbs.db
